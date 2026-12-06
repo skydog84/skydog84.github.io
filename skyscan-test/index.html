@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>SkyScan — Phase 0 scan test</title>
+<style>
+  :root { --o:#ff7a00; --bg:#000; --panel:#0d0d0d; --line:#2a2a2a; --txt:#f2f2f2; --dim:#9a9a9a; --ok:#35d07f; --bad:#ff4d4d; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.35 -apple-system,system-ui,"Helvetica Neue",sans-serif; }
+  body { padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 24px); }
+  h1 { font-size:15px; letter-spacing:.18em; text-transform:uppercase; color:var(--o); margin:0 0 8px; }
+  .mono { font-family:ui-monospace,Menlo,monospace; }
+  #stage { position:relative; width:100%; aspect-ratio:4/3; background:#050505; border:1px solid var(--o); overflow:hidden; }
+  video { width:100%; height:100%; object-fit:cover; display:block; }
+  #reticle { position:absolute; left:8%; right:8%; top:32%; bottom:32%; border:2px solid var(--o); box-shadow:0 0 0 2000px rgba(0,0,0,.35); pointer-events:none; }
+  #flash { position:absolute; inset:0; background:var(--ok); opacity:0; pointer-events:none; transition:opacity .25s; }
+  .row { display:flex; gap:8px; margin:10px 0; }
+  button { flex:1; min-height:56px; font-size:17px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#000; background:var(--o); border:0; border-radius:4px; }
+  button.ghost { background:transparent; color:var(--o); border:1px solid var(--o); }
+  button:disabled { opacity:.4; }
+  input { flex:2; min-height:56px; font-size:20px; padding:0 12px; background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:4px; }
+  #status { font-size:13px; color:var(--dim); padding:8px 10px; background:var(--panel); border-left:3px solid var(--o); white-space:pre-wrap; }
+  .item { border:1px solid var(--line); background:var(--panel); padding:10px; margin:8px 0; }
+  .item .code { font-size:20px; color:var(--o); }
+  .item .meta { font-size:12px; color:var(--dim); }
+  .item .res { margin-top:6px; font-size:14px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  h2 { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--dim); margin:18px 0 4px; }
+</style>
+</head>
+<body>
+<h1>SkyScan // Phase 0 scan test</h1>
+
+<div id="stage">
+  <video id="v" playsinline muted autoplay></video>
+  <div id="reticle"></div>
+  <div id="flash"></div>
+</div>
+
+<div class="row">
+  <button id="start">Start camera</button>
+  <button id="torch" class="ghost" disabled>Light</button>
+</div>
+
+<div id="status" class="mono">Tap START CAMERA, allow the camera, then point at a barcode.</div>
+
+<div class="row">
+  <input id="manual" inputmode="numeric" pattern="[0-9]*" placeholder="or type a UPC">
+  <button id="add" class="ghost">Add</button>
+</div>
+
+<h2>Scanned (<span id="count">0</span>)</h2>
+<div id="list"></div>
+
+<div class="row">
+  <button id="copy">Copy results</button>
+  <button id="clear" class="ghost">Clear</button>
+</div>
+<div id="copyout" class="mono" style="font-size:11px;color:var(--dim);white-space:pre-wrap;word-break:break-all"></div>
+
+<script src="vendor/barcode-ponyfill.js"></script>
+<script>
+(() => {
+  const FORMATS = ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128'];
+  const LOOKUP_URL = 'https://api.upcitemdb.com/prod/trial/lookup?upc=';
+  const KEY = 'skyscan_spike_v1';
+  const $ = id => document.getElementById(id);
+  const v = $('v');
+
+  // Environment facts we want in the report.
+  const env = {
+    ua: navigator.userAgent,
+    standalone: !!navigator.standalone || matchMedia('(display-mode: standalone)').matches,
+    nativeBarcodeDetector: 'BarcodeDetector' in window,
+    getUserMedia: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+    engine: 'zxing-wasm (vendored)',
+    camera: null, wasmLoadMs: null, firstReadMs: null, avgDetectMs: null, torch: false
+  };
+
+  // Load the wasm from our own folder, never a CDN (needed for offline later).
+  BarcodeDetectionAPI.prepareZXingModule({
+    overrides: { locateFile: (path, prefix) => path.endsWith('.wasm') ? 'vendor/' + path : prefix + path }
+  });
+  const detector = new BarcodeDetectionAPI.BarcodeDetector({ formats: FORMATS });
+
+  let items = [];
+  try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { items = []; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
+
+  let stream = null, track = null, running = false, torchOn = false;
+  let startedAt = 0, detectTimes = [], lastCode = '', lastAt = 0;
+
+  const status = t => { $('status').textContent = t; };
+
+  // A UPC-A read as EAN-13 comes back with a leading 0. Store the 12-digit form.
+  function normalize(raw, format) {
+    let c = String(raw).replace(/\D/g, '');
+    if (c.length === 13 && c[0] === '0') c = c.slice(1);
+    return c;
+  }
+
+  function render() {
+    $('count').textContent = items.length;
+    const list = $('list');
+    list.innerHTML = '';
+    items.slice().reverse().forEach(it => {
+      const d = document.createElement('div');
+      d.className = 'item';
+      const code = document.createElement('div');
+      code.className = 'code mono';
+      code.textContent = it.code;
+      const meta = document.createElement('div');
+      meta.className = 'meta mono';
+      meta.textContent = `${it.format} · ${it.source}` + (it.readMs != null ? ` · read ${it.readMs}ms after camera start` : '');
+      const res = document.createElement('div');
+      res.className = 'res';
+      const L = it.lookup;
+      if (!L) { res.textContent = 'Looking up…'; }
+      else if (L.error) { res.className += ' bad'; res.textContent = `LOOKUP FAILED: ${L.error}`; }
+      else if (!L.found) { res.className += ' bad'; res.textContent = `NOT IN DATABASE (${L.ms}ms)`; }
+      else {
+        res.innerHTML = '';
+        const a = document.createElement('div'); a.className = 'ok'; a.textContent = L.title || '(no title)';
+        const b = document.createElement('div'); b.className = 'meta mono';
+        b.textContent = `brand: ${L.brand || '—'} · model: ${L.model || '—'} · offers: ${L.offers} · ${L.ms}ms`;
+        const c = document.createElement('div'); c.className = 'meta mono';
+        c.textContent = L.merchants && L.merchants.length ? 'sellers: ' + L.merchants.join(', ') : 'sellers: none listed';
+        res.append(a, b, c);
+      }
+      d.append(code, meta, res);
+      list.append(d);
+    });
+  }
+
+  async function lookup(it) {
+    const t0 = performance.now();
+    try {
+      const r = await fetch(LOOKUP_URL + encodeURIComponent(it.code), { headers: { Accept: 'application/json' } });
+      const ms = Math.round(performance.now() - t0);
+      if (!r.ok) { it.lookup = { error: `HTTP ${r.status}` + (r.status === 429 ? ' (rate limit — wait a minute)' : ''), ms }; }
+      else {
+        const j = await r.json();
+        const p = j.items && j.items[0];
+        if (!p) it.lookup = { found: false, ms };
+        else it.lookup = {
+          found: true, ms, title: p.title, brand: p.brand, model: p.model,
+          offers: (p.offers || []).length,
+          merchants: [...new Set((p.offers || []).map(o => o.merchant))].slice(0, 8),
+          low: p.lowest_recorded_price, high: p.highest_recorded_price
+        };
+      }
+    } catch (e) {
+      // A CORS block or no signal both land here; the browser hides which.
+      it.lookup = { error: 'network/CORS blocked: ' + (e && e.message || e), ms: Math.round(performance.now() - t0) };
+    }
+    save(); render();
+  }
+
+  function addCode(code, format, source) {
+    if (!code) return;
+    if (items.some(i => i.code === code)) { status(`Already have ${code}`); return; }
+    const it = { code, format, source, at: new Date().toISOString(),
+                 readMs: source === 'camera' ? Math.round(performance.now() - startedAt) : null, lookup: null };
+    items.push(it); save(); render();
+    if (source === 'camera' && env.firstReadMs == null) env.firstReadMs = it.readMs;
+    $('flash').style.opacity = .5; setTimeout(() => $('flash').style.opacity = 0, 120);
+    if (navigator.vibrate) navigator.vibrate(60);
+    lookup(it);
+  }
+
+  async function loop() {
+    if (!running) return;
+    if (v.readyState >= 2 && v.videoWidth) {
+      const t0 = performance.now();
+      try {
+        const found = await detector.detect(v);
+        const dt = performance.now() - t0;
+        detectTimes.push(dt); if (detectTimes.length > 60) detectTimes.shift();
+        env.avgDetectMs = Math.round(detectTimes.reduce((a, b) => a + b, 0) / detectTimes.length);
+        if (env.wasmLoadMs == null) env.wasmLoadMs = Math.round(dt);
+        if (found.length) {
+          const f = found[0], code = normalize(f.rawValue, f.format), now = performance.now();
+          if (code !== lastCode || now - lastAt > 2500) { lastCode = code; lastAt = now; addCode(code, f.format, 'camera'); }
+        }
+        status(`camera ${v.videoWidth}x${v.videoHeight} · decode ~${env.avgDetectMs}ms/frame · native API: ${env.nativeBarcodeDetector ? 'yes' : 'no'}`);
+      } catch (e) { status('DECODE ERROR: ' + (e && e.message || e)); }
+    }
+    setTimeout(loop, 120);
+  }
+
+  $('start').onclick = async () => {
+    if (running) { running = false; if (stream) stream.getTracks().forEach(t => t.stop()); $('start').textContent = 'Start camera'; status('Camera stopped.'); return; }
+    if (!env.getUserMedia) { status('This browser will not give a web page the camera. (Needs HTTPS + Safari.)'); return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+      });
+    } catch (e) { status('CAMERA REFUSED: ' + (e && e.name) + ' — ' + (e && e.message)); env.camera = 'refused: ' + (e && e.name); return; }
+    v.srcObject = stream;
+    try { await v.play(); } catch (e) {}
+    track = stream.getVideoTracks()[0];
+    const s = track.getSettings ? track.getSettings() : {};
+    env.camera = `${s.width || '?'}x${s.height || '?'} ${s.facingMode || ''}`.trim();
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    env.torch = !!caps.torch; $('torch').disabled = !env.torch;
+    running = true; startedAt = performance.now(); detectTimes = [];
+    $('start').textContent = 'Stop camera';
+    status('Camera on. Loading decoder…');
+    loop();
+  };
+
+  $('torch').onclick = async () => {
+    if (!track) return;
+    torchOn = !torchOn;
+    try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) { status('Light not available: ' + e.message); }
+  };
+
+  $('add').onclick = () => {
+    const c = normalize($('manual').value);
+    if (c.length < 8) { status('Type at least 8 digits.'); return; }
+    $('manual').value = ''; addCode(c, 'typed', 'manual');
+  };
+
+  function report() {
+    const found = items.filter(i => i.lookup && i.lookup.found).length;
+    return JSON.stringify({ skyscan_phase0: 1, when: new Date().toISOString(), env,
+      summary: { scanned: items.length, found_in_db: found, lookup_errors: items.filter(i => i.lookup && i.lookup.error).length },
+      items }, null, 1);
+  }
+  window.__report = report; // used by the automated test
+
+  $('copy').onclick = async () => {
+    const txt = report();
+    try { await navigator.clipboard.writeText(txt); status('Results copied. Paste them into the chat.'); $('copyout').textContent = ''; }
+    catch (e) { $('copyout').textContent = txt; status('Could not copy automatically — select the text below and copy it.'); }
+  };
+
+  $('clear').onclick = () => { if (items.length && !confirm('Clear all scanned items?')) return; items = []; save(); render(); };
+
+  render();
+  items.filter(i => !i.lookup).forEach(lookup);
+})();
+</script>
+</body>
+</html>
