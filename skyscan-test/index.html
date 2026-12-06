@@ -4,245 +4,415 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SkyScan">
 <meta name="theme-color" content="#000000">
-<title>SkyScan — Phase 0 scan test</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>SkyScan</title>
 <style>
-  :root { --o:#ff7a00; --bg:#000; --panel:#0d0d0d; --line:#2a2a2a; --txt:#f2f2f2; --dim:#9a9a9a; --ok:#35d07f; --bad:#ff4d4d; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.35 -apple-system,system-ui,"Helvetica Neue",sans-serif; }
-  body { padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 24px); }
-  h1 { font-size:15px; letter-spacing:.18em; text-transform:uppercase; color:var(--o); margin:0 0 8px; }
-  .mono { font-family:ui-monospace,Menlo,monospace; }
-  #stage { position:relative; width:100%; aspect-ratio:4/3; background:#050505; border:1px solid var(--o); overflow:hidden; }
-  video { width:100%; height:100%; object-fit:cover; display:block; }
-  #reticle { position:absolute; left:8%; right:8%; top:32%; bottom:32%; border:2px solid var(--o); box-shadow:0 0 0 2000px rgba(0,0,0,.35); pointer-events:none; }
-  #flash { position:absolute; inset:0; background:var(--ok); opacity:0; pointer-events:none; transition:opacity .25s; }
-  .row { display:flex; gap:8px; margin:10px 0; }
-  button { flex:1; min-height:56px; font-size:17px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#000; background:var(--o); border:0; border-radius:4px; }
-  button.ghost { background:transparent; color:var(--o); border:1px solid var(--o); }
-  button:disabled { opacity:.4; }
-  input { flex:2; min-height:56px; font-size:20px; padding:0 12px; background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:4px; }
-  #status { font-size:13px; color:var(--dim); padding:8px 10px; background:var(--panel); border-left:3px solid var(--o); white-space:pre-wrap; }
-  .item { border:1px solid var(--line); background:var(--panel); padding:10px; margin:8px 0; }
-  .item .code { font-size:20px; color:var(--o); }
-  .item .meta { font-size:12px; color:var(--dim); }
-  .item .res { margin-top:6px; font-size:14px; }
-  .ok { color:var(--ok); } .bad { color:var(--bad); }
-  h2 { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--dim); margin:18px 0 4px; }
+:root{--o:#ff7a00;--o2:#ffa64d;--bg:#000;--p:#0c0c0c;--p2:#161616;--line:#2b2b2b;--t:#f4f4f4;--d:#9b9b9b;--ok:#3ddc84;--bad:#ff5252}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font:17px/1.35 -apple-system,system-ui,"Helvetica Neue",sans-serif;overscroll-behavior:none}
+.mono{font-family:ui-monospace,Menlo,monospace}
+#app{display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+header{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line)}
+header .brand{font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.22em;color:var(--o)}
+header .store{flex:1;min-width:0;font-size:14px;color:var(--d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px 20px}
+nav{display:flex;border-top:1px solid var(--o);padding-bottom:env(safe-area-inset-bottom);background:#050505}
+nav button{flex:1;min-height:60px;background:none;border:0;color:var(--d);font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.14em}
+nav button.on{color:#000;background:var(--o)}
+h2{font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:var(--d);text-transform:uppercase;margin:18px 0 8px}
+h2:first-child{margin-top:2px}
+.btn{display:block;width:100%;min-height:58px;padding:10px 14px;margin:8px 0;font:700 17px -apple-system,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#000;background:var(--o);border:0;border-radius:3px}
+.btn.ghost{background:transparent;color:var(--o);border:1px solid var(--o)}
+.btn.dim{background:transparent;color:var(--d);border:1px solid var(--line)}
+.btn.left{text-align:left;text-transform:none;letter-spacing:0;font-weight:600}
+.row{display:flex;gap:8px}.row>*{flex:1}
+input,textarea,select{width:100%;min-height:56px;font-size:19px;padding:10px 12px;background:var(--p2);color:var(--t);border:1px solid var(--line);border-radius:3px;font-family:inherit}
+textarea{min-height:160px;font:14px ui-monospace,Menlo,monospace}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--o);outline-offset:0}
+label{display:block;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.16em;color:var(--d);text-transform:uppercase;margin:12px 0 4px}
+.card{position:relative;background:var(--p);border:1px solid var(--line);padding:12px;margin:8px 0}
+.card.hud::before,.card.hud::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--o)}
+.card.hud::before{left:-1px;top:-1px;border-right:0;border-bottom:0}
+.card.hud::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.name{font-weight:600}.meta{font:12px ui-monospace,Menlo,monospace;color:var(--d);margin-top:2px;word-break:break-word}
+.price{font:700 20px ui-monospace,Menlo,monospace;color:var(--o);white-space:nowrap}
+.price.none{color:var(--d);font-size:13px}
+.line{display:flex;gap:10px;align-items:flex-start}.line .grow{flex:1;min-width:0}
+.total{display:flex;justify-content:space-between;align-items:baseline;border:1px solid var(--o);padding:14px;margin:4px 0 10px}
+.total b{font:700 34px ui-monospace,Menlo,monospace;color:var(--o)}
+.chk{flex:none;width:52px;height:52px;border:2px solid var(--o);background:transparent;color:#000;font-size:28px;font-weight:900;border-radius:3px}
+.chk.on{background:var(--o)}
+.got .name{color:var(--d);text-decoration:line-through}
+.tag{display:inline-block;font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.12em;padding:2px 6px;border:1px solid var(--line);color:var(--d);margin-right:4px}
+.tag.o{border-color:var(--o);color:var(--o)}
+#stage{position:relative;width:100%;height:42dvh;min-height:230px;background:#050505;border:1px solid var(--o);overflow:hidden}
+#stage video{width:100%;height:100%;object-fit:cover;display:block}
+#ret{position:absolute;left:7%;right:7%;top:30%;bottom:30%;border:2px solid var(--o);box-shadow:0 0 0 2000px rgba(0,0,0,.4);pointer-events:none}
+#ret::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--o);opacity:.7;animation:sweep 1.6s ease-in-out infinite}
+@keyframes sweep{0%,100%{transform:translateY(-34px)}50%{transform:translateY(34px)}}
+#camMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;color:var(--d);background:rgba(0,0,0,.6)}
+#flash{position:absolute;inset:0;background:var(--ok);opacity:0;pointer-events:none;transition:opacity .25s}
+#sheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;z-index:20}
+#sheetWrap.on{display:flex}
+#sheet{width:100%;max-height:92dvh;overflow-y:auto;background:#0a0a0a;border-top:2px solid var(--o);padding:14px 14px calc(env(safe-area-inset-bottom) + 14px)}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 76px);display:none;align-items:center;gap:10px;background:#1b1b1b;border:1px solid var(--o);padding:10px 12px;z-index:30}
+#toast.on{display:flex}#toast span{flex:1}
+#toast button{min-height:44px;padding:0 14px;background:var(--o);border:0;font-weight:700;border-radius:3px}
+.empty{color:var(--d);text-align:center;padding:26px 10px}
+.small{font-size:13px;color:var(--d)}
 </style>
 </head>
 <body>
-<h1>SkyScan // Phase 0 scan test</h1>
-
-<div id="stage">
-  <video id="v" playsinline muted autoplay></video>
-  <div id="reticle"></div>
-  <div id="flash"></div>
+<div id="app">
+  <header><span class="brand" id="brand"></span><span class="store" id="hdrStore"></span></header>
+  <main id="view"></main>
+  <nav id="nav"></nav>
 </div>
-
-<div class="row">
-  <button id="start">Start camera</button>
-  <button id="torch" class="ghost" disabled>Light</button>
-</div>
-
-<div id="status" class="mono">Tap START CAMERA, allow the camera, then point at a barcode.</div>
-
-<div class="row">
-  <input id="manual" inputmode="numeric" pattern="[0-9]*" placeholder="or type a UPC">
-  <button id="add" class="ghost">Add</button>
-</div>
-
-<h2>Scanned (<span id="count">0</span>)</h2>
-<div id="list"></div>
-
-<div class="row">
-  <button id="copy">Copy results</button>
-  <button id="clear" class="ghost">Clear</button>
-</div>
-<div id="copyout" class="mono" style="font-size:11px;color:var(--dim);white-space:pre-wrap;word-break:break-all"></div>
+<div id="sheetWrap"><div id="sheet"></div></div>
+<div id="toast"><span id="toastMsg"></span><button id="toastBtn">UNDO</button></div>
+<video id="v" playsinline muted autoplay style="display:none"></video>
 
 <script src="vendor/barcode-ponyfill.js"></script>
 <script>
 (() => {
-  const FORMATS = ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128'];
-  const LOOKUP_URL = 'https://api.upcitemdb.com/prod/trial/lookup?upc=';
-  const KEY = 'skyscan_spike_v1';
-  const $ = id => document.getElementById(id);
-  const v = $('v');
+'use strict';
+const APP_NAME = 'SkyScan';            // the one place the name lives
+const APP_VERSION = '0.1.0';
+const KEY = 'skyscan_v1';
+const PINNED = ['Home Depot Traverse City #2726', 'Home Depot Cadillac #2752'];
+const FORMATS = ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128'];
 
-  // Environment facts we want in the report.
-  const env = {
-    ua: navigator.userAgent,
-    standalone: !!navigator.standalone || matchMedia('(display-mode: standalone)').matches,
-    nativeBarcodeDetector: 'BarcodeDetector' in window,
-    getUserMedia: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
-    engine: 'zxing-wasm (vendored)',
-    camera: null, wasmLoadMs: null, firstReadMs: null, avgDetectMs: null, torch: false
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const money = n => (n == null || n === '' || isNaN(n)) ? '' : '$' + Number(n).toFixed(2);
+const digits = s => String(s == null ? '' : s).replace(/\D/g, '');
+// UPC-A read as EAN-13 arrives with a leading 0. Compare everything in 12-digit form.
+const normCode = s => { let c = digits(s); if (c.length === 13 && c[0] === '0') c = c.slice(1); return c; };
+const num = s => { const n = parseFloat(String(s).replace(/[^0-9.]/g, '')); return isNaN(n) ? null : n; };
+
+// ---------- state ----------
+const blank = () => ({ v: 1, recent: [], trip: null, lists: [], history: [] });
+let S = blank();
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch (e) {}
+let saveFailed = false;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch (e) { saveFailed = true; toast('COULD NOT SAVE — storage is full or blocked'); } }
+window.__S = () => S;
+
+let view = S.trip ? 'scan' : 'store';
+const activeList = () => S.trip && S.lists.find(l => l.id === S.trip.listId) || null;
+const cartTotal = items => items.reduce((a, i) => a + (i.price != null ? i.price * (i.qty || 1) : 0), 0);
+
+// ---------- toast with undo ----------
+let toastTimer = null, undoFn = null;
+function toast(msg, undo) {
+  $('toastMsg').textContent = msg; undoFn = undo || null;
+  $('toastBtn').style.display = undo ? '' : 'none';
+  $('toast').classList.add('on'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('on'), undo ? 6000 : 2600);
+}
+$('toastBtn').onclick = () => { if (undoFn) undoFn(); undoFn = null; $('toast').classList.remove('on'); save(); render(); };
+
+// ---------- sheet ----------
+let sheetOpen = false;
+function openSheet(html) { $('sheet').innerHTML = html; $('sheetWrap').classList.add('on'); sheetOpen = true; }
+function closeSheet() { $('sheetWrap').classList.remove('on'); $('sheet').innerHTML = ''; sheetOpen = false; }
+function confirmSheet(msg, yesLabel, fn) {
+  openSheet(`<h2>Confirm</h2><div class="card">${esc(msg)}</div><button class="btn" data-act="confirm-yes">${esc(yesLabel)}</button><button class="btn dim" data-act="sheet-close">Cancel</button>`);
+  confirmFn = fn;
+}
+let confirmFn = null;
+
+// ---------- camera + decoder ----------
+const v = $('v');
+let stream = null, camState = 'off', camErr = '', detector = null, lastCode = '', lastAt = 0, loopOn = false;
+function getDetector() {
+  if (detector) return detector;
+  BarcodeDetectionAPI.prepareZXingModule({ overrides: { locateFile: (path, prefix) => path.endsWith('.wasm') ? 'vendor/' + path : prefix + path } });
+  detector = new BarcodeDetectionAPI.BarcodeDetector({ formats: FORMATS });
+  return detector;
+}
+async function startCam() {
+  if (camState === 'on' || camState === 'starting') return;
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { camState = 'error'; camErr = 'This browser will not give the camera to a web page. Open in Safari.'; paintCam(); return; }
+  camState = 'starting'; paintCam();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    v.srcObject = stream; try { await v.play(); } catch (e) {}
+    camState = 'on';
+  } catch (e) { camState = 'error'; camErr = (e && e.name === 'NotAllowedError') ? 'Camera permission was refused. Allow it in Settings > Safari > Camera, then tap here.' : 'Camera failed: ' + (e && e.message || e); }
+  paintCam(); if (!loopOn) { loopOn = true; loop(); }
+}
+function stopCam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; camState = 'off'; }
+function paintCam() {
+  const stage = $('stage'); if (!stage) return;
+  if (v.parentNode !== stage) { stage.insertBefore(v, stage.firstChild); v.style.display = 'block'; }
+  const m = $('camMsg'); if (!m) return;
+  if (camState === 'on') m.style.display = 'none';
+  else { m.style.display = 'flex'; m.textContent = camState === 'starting' ? 'Starting camera…' : camState === 'error' ? camErr : 'Tap to start camera'; }
+}
+async function loop() {
+  if (camState !== 'on') { loopOn = false; return; }
+  if (view === 'scan' && !sheetOpen && v.readyState >= 2 && v.videoWidth) {
+    try {
+      const found = await getDetector().detect(v);
+      if (found.length && view === 'scan' && !sheetOpen) {
+        const code = normCode(found[0].rawValue), now = performance.now();
+        const fresh = code && (code !== lastCode || now - lastAt > 2000);
+        if (code) { lastCode = code; lastAt = now; }
+        if (fresh) { flash(); onScan(code); }
+      }
+    } catch (e) {}
+  }
+  setTimeout(loop, 140);
+}
+function flash() { const f = $('flash'); if (f) { f.style.opacity = .5; setTimeout(() => f.style.opacity = 0, 130); } if (navigator.vibrate) navigator.vibrate(50); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); else if (view === 'scan' && S.trip) startCam(); });
+
+// ---------- trip / cart ----------
+function pickStore(name) {
+  name = String(name || '').trim(); if (!name) return;
+  S.recent = [name, ...S.recent.filter(r => r !== name)].slice(0, 6);
+  if (S.trip) S.trip.store = name; else S.trip = { id: uid(), store: name, listId: null, start: new Date().toISOString(), items: [] };
+  save(); go('scan');
+}
+function findListMatch(code) {
+  const L = activeList(); if (!L || !code) return null;
+  return L.items.find(i => !i.got && i.upc && normCode(i.upc) === code) || null;
+}
+function onScan(code) {
+  if (!S.trip) return;
+  const dup = S.trip.items.find(i => i.code === code);
+  if (dup) { dup.qty = (dup.qty || 1) + 1; save(); render(); toast(`Qty ${dup.qty}: ${dup.name || code}`, () => { dup.qty -= 1; }); return; }
+  openAdd({ code });
+}
+function openAdd(o) {
+  const L = activeList(), m = o.code ? findListMatch(o.code) : null;
+  const open = L ? L.items.filter(i => !i.got) : [];
+  const opts = open.map(i => `<option value="${i.id}" ${m && m.id === i.id ? 'selected' : ''}>${esc(i.name)}${i.model ? ' · ' + esc(i.model) : ''}</option>`).join('');
+  openSheet(`
+    <h2>${o.code ? 'Scanned' : 'Add by hand'}</h2>
+    ${o.code ? `<div class="card hud"><div class="price" id="addCode">${esc(o.code)}</div><div class="meta">${m ? 'MATCHES YOUR LIST BY BARCODE' : 'Product names by barcode arrive in Phase 2'}</div></div>` : ''}
+    ${open.length ? `<label>On your list?</label><select id="addList"><option value="">Not on the list</option>${opts}</select>` : ''}
+    <label>Name (optional)</label><input id="addName" autocomplete="off" value="${esc(m ? m.name : '')}" placeholder="what is it">
+    <div class="row"><div><label>Shelf price</label><input id="addPrice" inputmode="decimal" autocomplete="off" placeholder="skip = blank" value="${m && m.expected_price ? esc(m.expected_price) : ''}"></div>
+    <div><label>Qty</label><input id="addQty" inputmode="numeric" value="${m && m.qty ? esc(m.qty) : 1}"></div></div>
+    <input type="hidden" id="addCodeVal" value="${esc(o.code || '')}">
+    <button class="btn" data-act="add-save">Add to cart</button>
+    <button class="btn dim" data-act="sheet-close">Cancel</button>`);
+  const sel = $('addList');
+  if (sel) sel.onchange = () => {
+    const li = L.items.find(i => i.id === sel.value); if (!li) return;
+    $('addName').value = li.name; if (li.expected_price) $('addPrice').value = li.expected_price; if (li.qty) $('addQty').value = li.qty;
   };
+}
+function addSave() {
+  const L = activeList(), sel = $('addList');
+  const li = L && sel && sel.value ? L.items.find(i => i.id === sel.value) : null;
+  const code = $('addCodeVal').value;
+  const name = $('addName').value.trim();
+  if (!code && !name) { toast('Type a name'); return; }
+  const it = { id: uid(), code, name, brand: li ? li.brand || '' : '', model: li ? li.model || '' : '',
+    price: num($('addPrice').value), qty: Math.max(1, parseInt($('addQty').value, 10) || 1), at: new Date().toISOString(), listItemId: li ? li.id : null, via: code ? 'scan' : 'hand' };
+  S.trip.items.push(it);
+  if (li) { li.got = true; li.gotVia = it.via; li.cartId = it.id; if (code && !li.upc) li.upc = code; }
+  save(); closeSheet(); render();
+  toast(li ? `Checked off: ${li.name}` : 'Added to cart', () => removeItem(it.id, true));
+}
+function removeItem(id, silent) {
+  const idx = S.trip.items.findIndex(i => i.id === id); if (idx < 0) return;
+  const it = S.trip.items[idx]; S.trip.items.splice(idx, 1);
+  const L = activeList(), li = L && L.items.find(i => i.cartId === id);
+  if (li) { li.got = false; li.cartId = null; li.gotVia = null; }
+  save(); render();
+  if (!silent) toast('Removed from cart', () => { S.trip.items.splice(idx, 0, it); if (li) { li.got = true; li.cartId = id; li.gotVia = it.via; } });
+}
+function openEdit(id) {
+  const it = S.trip.items.find(i => i.id === id); if (!it) return;
+  openSheet(`<h2>Edit item</h2>${it.code ? `<div class="meta">${esc(it.code)}</div>` : ''}
+    <label>Name</label><input id="edName" autocomplete="off" value="${esc(it.name)}">
+    <div class="row"><div><label>Shelf price</label><input id="edPrice" inputmode="decimal" autocomplete="off" value="${it.price != null ? esc(it.price) : ''}"></div>
+    <div><label>Qty</label><input id="edQty" inputmode="numeric" value="${esc(it.qty)}"></div></div>
+    <button class="btn" data-act="edit-save" data-id="${it.id}">Save</button>
+    <button class="btn ghost" data-act="item-remove" data-id="${it.id}">Remove from cart</button>
+    <button class="btn dim" data-act="sheet-close">Cancel</button>`);
+}
+function toggleListItem(id) {
+  const L = activeList() || S.lists.find(l => l.items.some(i => i.id === id)); if (!L) return;
+  const li = L.items.find(i => i.id === id); if (!li) return;
+  if (li.got) {
+    if (S.trip && li.cartId && S.trip.items.some(i => i.id === li.cartId)) { removeItem(li.cartId); return; }
+    li.got = false; li.cartId = null; li.gotVia = null; save(); render(); return;
+  }
+  li.got = true; li.gotVia = 'hand';
+  if (S.trip && S.trip.listId === L.id) {
+    const it = { id: uid(), code: normCode(li.upc), name: li.name, brand: li.brand || '', model: li.model || '', price: li.expected_price ? Number(li.expected_price) : null, qty: li.qty || 1, at: new Date().toISOString(), listItemId: li.id, via: 'hand' };
+    S.trip.items.push(it); li.cartId = it.id;
+  }
+  save(); render(); toast(`Checked off: ${li.name}`, () => { if (li.cartId && S.trip) { const k = S.trip.items.findIndex(i => i.id === li.cartId); if (k >= 0) S.trip.items.splice(k, 1); } li.got = false; li.cartId = null; li.gotVia = null; });
+}
+function endTrip() {
+  const t = S.trip; if (!t) return;
+  const L = activeList();
+  S.history.unshift({ id: t.id, store: t.store, start: t.start, end: new Date().toISOString(), list: L ? L.name : '', items: t.items, total: cartTotal(t.items), saved: 0 });
+  S.trip = null; stopCam(); save(); go('more'); toast('Trip saved to history');
+}
 
-  // Load the wasm from our own folder, never a CDN (needed for offline later).
-  BarcodeDetectionAPI.prepareZXingModule({
-    overrides: { locateFile: (path, prefix) => path.endsWith('.wasm') ? 'vendor/' + path : prefix + path }
+// ---------- lists ----------
+function parseList(text, fallbackName) {
+  text = String(text || '').trim(); if (!text) throw new Error('Nothing to import');
+  const mk = (r, name) => ({ id: uid(), name: String(r.name || name || '').trim(), brand: r.brand || '', model: r.model || '', upc: digits(r.upc), sku: r.sku ? String(r.sku) : '',
+    qty: Math.max(1, parseInt(r.qty, 10) || 1), expected_price: Number(r.expected_price) || 0, notes: r.notes || '', got: false, gotVia: null, cartId: null });
+  if (text[0] === '{' || text[0] === '[') {
+    let j; try { j = JSON.parse(text); } catch (e) { throw new Error('That looks like JSON but it does not parse: ' + e.message); }
+    const arr = Array.isArray(j) ? j : j.items; if (!Array.isArray(arr)) throw new Error('JSON needs an "items" list');
+    const items = arr.map(r => typeof r === 'string' ? mk({}, r) : mk(r)).filter(i => i.name);
+    if (!items.length) throw new Error('No items with a name found');
+    return { id: uid(), name: (!Array.isArray(j) && j.list_name) || fallbackName || 'Imported list', store_hint: (!Array.isArray(j) && j.store_hint) || '', items };
+  }
+  const items = text.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•]|\[[ xX]?\]|\d+[.)])\s*/, '').trim()).filter(Boolean).map(l => {
+    const m = l.match(/^(\d+)\s*[xX]\s+(.*)$/); return mk({ qty: m ? m[1] : 1 }, m ? m[2] : l);
   });
-  const detector = new BarcodeDetectionAPI.BarcodeDetector({ formats: FORMATS });
+  if (!items.length) throw new Error('No lines found');
+  return { id: uid(), name: fallbackName || 'Pasted list', store_hint: '', items };
+}
+function importList(text, name) {
+  try { const L = parseList(text, name); S.lists.unshift(L); if (S.trip && !S.trip.listId) S.trip.listId = L.id; save(); closeSheet(); go('list'); toast(`Imported "${L.name}" — ${L.items.length} items`); }
+  catch (e) { toast(e.message); }
+}
+function download(name, text) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function readFile(input, fn) { const f = input.files && input.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => fn(String(r.result), f.name.replace(/\.[^.]+$/, '')); r.readAsText(f); input.value = ''; }
 
-  let items = [];
-  try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { items = []; }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
+// ---------- views ----------
+function go(vw) { view = vw; render(); }
+function render() {
+  if ((view === 'scan' || view === 'cart') && !S.trip) view = 'store';
+  $('brand').textContent = APP_NAME.toUpperCase();
+  $('hdrStore').textContent = S.trip ? S.trip.store : 'no store picked';
+  const n = S.trip ? S.trip.items.length : 0;
+  $('nav').innerHTML = [['scan', 'SCAN'], ['cart', `CART${n ? ' ' + n : ''}`], ['list', 'LIST'], ['more', 'MORE']].map(([k, t]) => `<button data-act="nav" data-v="${k}" class="${view === k || (view === 'store' && k === 'scan') ? 'on' : ''}">${t}</button>`).join('');
+  // park the video element outside the view before it is rebuilt
+  if (v.parentNode !== document.body) { document.body.appendChild(v); v.style.display = 'none'; }
+  const el = $('view');
+  el.innerHTML = ({ store: vStore, scan: vScan, cart: vCart, list: vList, more: vMore })[view]();
+  if (view === 'scan') { paintCam(); startCam(); if (v.paused && stream) v.play().catch(() => {}); }
+}
+function vStore() {
+  const recent = S.recent.filter(r => !PINNED.includes(r));
+  return `<h2>Pick the store</h2>
+    ${PINNED.map(s => `<button class="btn left" data-act="store" data-s="${esc(s)}">★ ${esc(s)}</button>`).join('')}
+    ${recent.length ? `<h2>Recent</h2>${recent.map(s => `<button class="btn ghost left" data-act="store" data-s="${esc(s)}">${esc(s)}</button>`).join('')}` : ''}
+    <h2>Any other store</h2>
+    <input id="storeTxt" autocomplete="off" placeholder="Menards, Walmart, Target…">
+    <button class="btn ghost" data-act="store-typed">Start shopping</button>
+    ${S.trip ? `<button class="btn dim" data-act="nav" data-v="scan">Cancel</button>` : ''}`;
+}
+function vScan() {
+  const L = activeList(), left = L ? L.items.filter(i => !i.got).length : 0;
+  const last = S.trip.items[S.trip.items.length - 1];
+  return `<div id="stage" data-act="cam"><div id="ret"></div><div id="flash"></div><div id="camMsg">Tap to start camera</div></div>
+    <div class="row" style="margin-top:8px"><input id="manual" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="or type a barcode"><button class="btn ghost" style="flex:0 0 96px;margin:0" data-act="manual">Add</button></div>
+    <div class="card hud"><div class="line"><div class="grow"><div class="small mono">CART · ${S.trip.items.length} ITEM${S.trip.items.length === 1 ? '' : 'S'}${L ? ` · ${left} LEFT ON LIST` : ''}</div>
+      <div class="name">${last ? esc(last.name || last.code) : 'Nothing scanned yet'}</div></div><div class="price">${money(cartTotal(S.trip.items)) || '$0.00'}</div></div></div>
+    <button class="btn dim" data-act="add-hand">+ Add item with no barcode</button>`;
+}
+function itemCard(it) {
+  return `<div class="card" data-act="item-edit" data-id="${it.id}"><div class="line"><div class="grow"><div class="name">${esc(it.name || 'Unnamed item')}</div>
+    <div class="meta">${it.code ? esc(it.code) : 'no barcode'}${it.model ? ' · ' + esc(it.model) : ''}${it.qty > 1 ? ' · qty ' + it.qty : ''}</div>
+    <div style="margin-top:4px">${it.listItemId ? '<span class="tag o">ON LIST</span>' : ''}<span class="tag">PRICE CHECK: PHASE 2</span></div></div>
+    <div class="price ${it.price == null ? 'none' : ''}">${it.price == null ? 'no price' : money(it.price * it.qty)}</div></div></div>`;
+}
+function vCart() {
+  const items = S.trip.items, unpriced = items.filter(i => i.price == null).length;
+  return `<div class="total"><div><div class="small mono">RUNNING TOTAL</div><div class="small">${items.length} item${items.length === 1 ? '' : 's'}${unpriced ? ` · ${unpriced} with no price` : ''}</div></div><b>${money(cartTotal(items)) || '$0.00'}</b></div>
+    ${items.length ? items.slice().reverse().map(itemCard).join('') : '<div class="empty">Cart is empty. Scan something.</div>'}
+    <button class="btn dim" data-act="add-hand">+ Add item with no barcode</button>
+    <button class="btn ghost" data-act="store-change">Change store</button>
+    <button class="btn" data-act="trip-end">End trip & save</button>`;
+}
+function vList() {
+  const L = activeList();
+  const picker = S.lists.length ? `<label>Shopping from</label><select id="listSel"><option value="">No list</option>${S.lists.map(l => `<option value="${l.id}" ${L && L.id === l.id ? 'selected' : ''}>${esc(l.name)} (${l.items.filter(i => !i.got).length} left)</option>`).join('')}</select>` : '';
+  const show = L || (!S.trip && S.lists[0]) || null;
+  let body = '';
+  if (show) {
+    const todo = show.items.filter(i => !i.got), got = show.items.filter(i => i.got);
+    const row = i => `<div class="card ${i.got ? 'got' : ''}"><div class="line"><button class="chk ${i.got ? 'on' : ''}" data-act="list-check" data-id="${i.id}" aria-label="check">${i.got ? '✓' : ''}</button><div class="grow"><div class="name">${esc(i.name)}</div>
+      <div class="meta">${[i.brand, i.model, i.qty > 1 ? 'qty ' + i.qty : '', i.expected_price ? 'exp ' + money(i.expected_price) : '', i.got ? (i.gotVia === 'scan' ? 'SCANNED' : 'BY HAND') : ''].filter(Boolean).map(esc).join(' · ')}</div>
+      ${i.notes ? `<div class="small">${esc(i.notes)}</div>` : ''}</div></div></div>`;
+    body = `${!L && show ? `<div class="small">Pick a store to shop from this list.</div>` : ''}
+      <h2>Still to get (${todo.length})</h2>${todo.map(row).join('') || '<div class="empty">Everything is in the cart.</div>'}
+      ${got.length ? `<h2>In the cart (${got.length})</h2>${got.map(row).join('')}` : ''}
+      <button class="btn dim" data-act="list-add" data-id="${show.id}">+ Add an item to this list</button>
+      <button class="btn dim" data-act="list-reset" data-id="${show.id}">Uncheck all</button>
+      <button class="btn dim" data-act="list-delete" data-id="${show.id}">Delete this list</button>`;
+  } else body = `<div class="empty">${S.lists.length ? 'No list picked for this trip.' : 'No lists yet. Import one Claude made, or paste a plain list.'}</div>`;
+  return `${S.trip ? picker : ''}${body}<h2>Add a list</h2>
+    <button class="btn ghost" data-act="list-paste">Paste a list (text or JSON)</button>
+    <button class="btn ghost" data-act="list-file">Open a .json file</button>
+    <input type="file" id="listFile" accept=".json,.txt,application/json,text/plain" style="display:none">`;
+}
+function vMore() {
+  const h = S.history;
+  return `<h2>Trip history</h2>${h.length ? h.map(t => `<div class="card" data-act="hist" data-id="${t.id}"><div class="line"><div class="grow"><div class="name">${esc(t.store)}</div><div class="meta">${new Date(t.end).toLocaleDateString()} · ${t.items.length} items${t.list ? ' · ' + esc(t.list) : ''}</div></div><div class="price">${money(t.total)}</div></div></div>`).join('') : '<div class="empty">No finished trips yet.</div>'}
+    <h2>Your data</h2>
+    <div class="small">Everything lives on this phone. Export a backup now and then.</div>
+    <button class="btn ghost" data-act="export">Export everything</button>
+    <button class="btn ghost" data-act="import">Import a backup</button>
+    <input type="file" id="bakFile" accept=".json,application/json" style="display:none">
+    <div class="small mono" style="margin-top:18px">${esc(APP_NAME)} v${APP_VERSION} · price comparison arrives in Phase 2${saveFailed ? ' · SAVE FAILING' : ''}</div>`;
+}
 
-  let stream = null, track = null, running = false, torchOn = false;
-  let startedAt = 0, detectTimes = [], lastCode = '', lastAt = 0;
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if (!t) { if (e.target === $('sheetWrap')) closeSheet(); return; }
+  const a = t.dataset.act, id = t.dataset.id;
+  if (a === 'nav') go(t.dataset.v);
+  else if (a === 'store') pickStore(t.dataset.s);
+  else if (a === 'store-typed') { const s = $('storeTxt').value.trim(); if (s) pickStore(s); else toast('Type a store name'); }
+  else if (a === 'store-change') go('store');
+  else if (a === 'cam') { if (camState !== 'on') startCam(); }
+  else if (a === 'manual') { const c = normCode($('manual').value); if (c.length < 6) toast('Type at least 6 digits'); else { $('manual').value = ''; onScan(c); } }
+  else if (a === 'add-hand') openAdd({});
+  else if (a === 'add-save') addSave();
+  else if (a === 'sheet-close') closeSheet();
+  else if (a === 'confirm-yes') { const f = confirmFn; confirmFn = null; closeSheet(); if (f) f(); }
+  else if (a === 'item-edit') openEdit(id);
+  else if (a === 'edit-save') { const it = S.trip.items.find(i => i.id === id); if (it) { it.name = $('edName').value.trim(); it.price = num($('edPrice').value); it.qty = Math.max(1, parseInt($('edQty').value, 10) || 1); save(); } closeSheet(); render(); }
+  else if (a === 'item-remove') { closeSheet(); removeItem(id); }
+  else if (a === 'trip-end') confirmSheet(`End this trip at ${S.trip.store} and save it to history? Total ${money(cartTotal(S.trip.items)) || '$0.00'}.`, 'End trip', endTrip);
+  else if (a === 'list-check') toggleListItem(id);
+  else if (a === 'list-paste') openSheet(`<h2>Paste a list</h2><label>List name (optional)</label><input id="pasteName" autocomplete="off"><label>One item per line, or the JSON Claude gave you</label><textarea id="pasteTxt" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><button class="btn" data-act="paste-go">Import</button><button class="btn dim" data-act="sheet-close">Cancel</button>`);
+  else if (a === 'paste-go') importList($('pasteTxt').value, $('pasteName').value.trim());
+  else if (a === 'list-file') $('listFile').click();
+  else if (a === 'list-add') openSheet(`<h2>Add to list</h2><label>Name</label><input id="laName" autocomplete="off"><div class="row"><div><label>Qty</label><input id="laQty" inputmode="numeric" value="1"></div><div><label>Expected price</label><input id="laPrice" inputmode="decimal"></div></div><button class="btn" data-act="la-save" data-id="${id}">Add</button><button class="btn dim" data-act="sheet-close">Cancel</button>`);
+  else if (a === 'la-save') { const L = S.lists.find(l => l.id === id), nm = $('laName').value.trim(); if (!nm) { toast('Type a name'); return; } L.items.push({ id: uid(), name: nm, brand: '', model: '', upc: '', sku: '', qty: Math.max(1, parseInt($('laQty').value, 10) || 1), expected_price: num($('laPrice').value) || 0, notes: '', got: false, gotVia: null, cartId: null }); save(); closeSheet(); render(); }
+  else if (a === 'list-reset') confirmSheet('Uncheck every item on this list? Cart items stay in the cart.', 'Uncheck all', () => { const L = S.lists.find(l => l.id === id); L.items.forEach(i => { i.got = false; i.cartId = null; i.gotVia = null; }); save(); render(); });
+  else if (a === 'list-delete') confirmSheet('Delete this list? Export first if you want a copy.', 'Delete list', () => { const k = S.lists.findIndex(l => l.id === id); const L = S.lists[k]; S.lists.splice(k, 1); if (S.trip && S.trip.listId === id) S.trip.listId = null; save(); render(); toast('List deleted', () => { S.lists.splice(k, 0, L); }); });
+  else if (a === 'hist') { const h = S.history.find(x => x.id === id); openSheet(`<h2>${esc(h.store)}</h2><div class="small">${new Date(h.end).toLocaleString()}</div><div class="total"><span class="small mono">PAID (shelf prices entered)</span><b>${money(h.total)}</b></div>${h.items.map(i => `<div class="card"><div class="line"><div class="grow"><div class="name">${esc(i.name || i.code || 'Unnamed')}</div><div class="meta">${esc(i.code || '')}${i.qty > 1 ? ' · qty ' + i.qty : ''}</div></div><div class="price ${i.price == null ? 'none' : ''}">${i.price == null ? 'no price' : money(i.price * i.qty)}</div></div></div>`).join('')}<button class="btn dim" data-act="sheet-close">Close</button>`); }
+  else if (a === 'export') download(`skyscan-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'skyscan', exported: new Date().toISOString(), data: S }, null, 1));
+  else if (a === 'import') $('bakFile').click();
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'listSel') { S.trip.listId = e.target.value || null; save(); render(); }
+  else if (e.target.id === 'listFile') readFile(e.target, (txt, nm) => importList(txt, nm));
+  else if (e.target.id === 'bakFile') readFile(e.target, txt => {
+    let j; try { j = JSON.parse(txt); } catch (err) { toast('That file is not valid JSON'); return; }
+    const d = j && j.data; if (!d || !Array.isArray(d.lists) || !Array.isArray(d.history)) { toast('That is not a SkyScan backup'); return; }
+    confirmSheet(`Replace everything on this phone with the backup from ${j.exported ? new Date(j.exported).toLocaleString() : 'this file'}? (${d.lists.length} lists, ${d.history.length} trips)`, 'Replace my data', () => { S = Object.assign(blank(), d); save(); go(S.trip ? 'scan' : 'store'); toast('Backup restored'); });
+  });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'storeTxt') { const s = e.target.value.trim(); if (s) pickStore(s); } if (e.key === 'Enter' && e.target.id === 'manual') { const c = normCode(e.target.value); if (c.length >= 6) { e.target.value = ''; onScan(c); } } });
 
-  const status = t => { $('status').textContent = t; };
-
-  // A UPC-A read as EAN-13 comes back with a leading 0. Store the 12-digit form.
-  function normalize(raw, format) {
-    let c = String(raw).replace(/\D/g, '');
-    if (c.length === 13 && c[0] === '0') c = c.slice(1);
-    return c;
-  }
-
-  function render() {
-    $('count').textContent = items.length;
-    const list = $('list');
-    list.innerHTML = '';
-    items.slice().reverse().forEach(it => {
-      const d = document.createElement('div');
-      d.className = 'item';
-      const code = document.createElement('div');
-      code.className = 'code mono';
-      code.textContent = it.code;
-      const meta = document.createElement('div');
-      meta.className = 'meta mono';
-      meta.textContent = `${it.format} · ${it.source}` + (it.readMs != null ? ` · read ${it.readMs}ms after camera start` : '');
-      const res = document.createElement('div');
-      res.className = 'res';
-      const L = it.lookup;
-      if (!L) { res.textContent = 'Looking up…'; }
-      else if (L.error) { res.className += ' bad'; res.textContent = `LOOKUP FAILED: ${L.error}`; }
-      else if (!L.found) { res.className += ' bad'; res.textContent = `NOT IN DATABASE (${L.ms}ms)`; }
-      else {
-        res.innerHTML = '';
-        const a = document.createElement('div'); a.className = 'ok'; a.textContent = L.title || '(no title)';
-        const b = document.createElement('div'); b.className = 'meta mono';
-        b.textContent = `brand: ${L.brand || '—'} · model: ${L.model || '—'} · offers: ${L.offers} · ${L.ms}ms`;
-        const c = document.createElement('div'); c.className = 'meta mono';
-        c.textContent = L.merchants && L.merchants.length ? 'sellers: ' + L.merchants.join(', ') : 'sellers: none listed';
-        res.append(a, b, c);
-      }
-      d.append(code, meta, res);
-      list.append(d);
-    });
-  }
-
-  async function lookup(it) {
-    const t0 = performance.now();
-    try {
-      const r = await fetch(LOOKUP_URL + encodeURIComponent(it.code), { headers: { Accept: 'application/json' } });
-      const ms = Math.round(performance.now() - t0);
-      if (!r.ok) { it.lookup = { error: `HTTP ${r.status}` + (r.status === 429 ? ' (rate limit — wait a minute)' : ''), ms }; }
-      else {
-        const j = await r.json();
-        const p = j.items && j.items[0];
-        if (!p) it.lookup = { found: false, ms };
-        else it.lookup = {
-          found: true, ms, title: p.title, brand: p.brand, model: p.model,
-          offers: (p.offers || []).length,
-          merchants: [...new Set((p.offers || []).map(o => o.merchant))].slice(0, 8),
-          low: p.lowest_recorded_price, high: p.highest_recorded_price
-        };
-      }
-    } catch (e) {
-      // A CORS block or no signal both land here; the browser hides which.
-      it.lookup = { error: 'network/CORS blocked: ' + (e && e.message || e), ms: Math.round(performance.now() - t0) };
-    }
-    save(); render();
-  }
-
-  function addCode(code, format, source) {
-    if (!code) return;
-    if (items.some(i => i.code === code)) { status(`Already have ${code}`); return; }
-    const it = { code, format, source, at: new Date().toISOString(),
-                 readMs: source === 'camera' ? Math.round(performance.now() - startedAt) : null, lookup: null };
-    items.push(it); save(); render();
-    if (source === 'camera' && env.firstReadMs == null) env.firstReadMs = it.readMs;
-    $('flash').style.opacity = .5; setTimeout(() => $('flash').style.opacity = 0, 120);
-    if (navigator.vibrate) navigator.vibrate(60);
-    lookup(it);
-  }
-
-  async function loop() {
-    if (!running) return;
-    if (v.readyState >= 2 && v.videoWidth) {
-      const t0 = performance.now();
-      try {
-        const found = await detector.detect(v);
-        const dt = performance.now() - t0;
-        detectTimes.push(dt); if (detectTimes.length > 60) detectTimes.shift();
-        env.avgDetectMs = Math.round(detectTimes.reduce((a, b) => a + b, 0) / detectTimes.length);
-        if (env.wasmLoadMs == null) env.wasmLoadMs = Math.round(dt);
-        if (found.length) {
-          const f = found[0], code = normalize(f.rawValue, f.format), now = performance.now();
-          if (code !== lastCode || now - lastAt > 2500) { lastCode = code; lastAt = now; addCode(code, f.format, 'camera'); }
-        }
-        status(`camera ${v.videoWidth}x${v.videoHeight} · decode ~${env.avgDetectMs}ms/frame · native API: ${env.nativeBarcodeDetector ? 'yes' : 'no'}`);
-      } catch (e) { status('DECODE ERROR: ' + (e && e.message || e)); }
-    }
-    setTimeout(loop, 120);
-  }
-
-  $('start').onclick = async () => {
-    if (running) { running = false; if (stream) stream.getTracks().forEach(t => t.stop()); $('start').textContent = 'Start camera'; status('Camera stopped.'); return; }
-    if (!env.getUserMedia) { status('This browser will not give a web page the camera. (Needs HTTPS + Safari.)'); return; }
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-      });
-    } catch (e) { status('CAMERA REFUSED: ' + (e && e.name) + ' — ' + (e && e.message)); env.camera = 'refused: ' + (e && e.name); return; }
-    v.srcObject = stream;
-    try { await v.play(); } catch (e) {}
-    track = stream.getVideoTracks()[0];
-    const s = track.getSettings ? track.getSettings() : {};
-    env.camera = `${s.width || '?'}x${s.height || '?'} ${s.facingMode || ''}`.trim();
-    const caps = track.getCapabilities ? track.getCapabilities() : {};
-    env.torch = !!caps.torch; $('torch').disabled = !env.torch;
-    running = true; startedAt = performance.now(); detectTimes = [];
-    $('start').textContent = 'Stop camera';
-    status('Camera on. Loading decoder…');
-    loop();
-  };
-
-  $('torch').onclick = async () => {
-    if (!track) return;
-    torchOn = !torchOn;
-    try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) { status('Light not available: ' + e.message); }
-  };
-
-  $('add').onclick = () => {
-    const c = normalize($('manual').value);
-    if (c.length < 8) { status('Type at least 8 digits.'); return; }
-    $('manual').value = ''; addCode(c, 'typed', 'manual');
-  };
-
-  function report() {
-    const found = items.filter(i => i.lookup && i.lookup.found).length;
-    return JSON.stringify({ skyscan_phase0: 1, when: new Date().toISOString(), env,
-      summary: { scanned: items.length, found_in_db: found, lookup_errors: items.filter(i => i.lookup && i.lookup.error).length },
-      items }, null, 1);
-  }
-  window.__report = report; // used by the automated test
-
-  $('copy').onclick = async () => {
-    const txt = report();
-    try { await navigator.clipboard.writeText(txt); status('Results copied. Paste them into the chat.'); $('copyout').textContent = ''; }
-    catch (e) { $('copyout').textContent = txt; status('Could not copy automatically — select the text below and copy it.'); }
-  };
-
-  $('clear').onclick = () => { if (items.length && !confirm('Clear all scanned items?')) return; items = []; save(); render(); };
-
-  render();
-  items.filter(i => !i.lookup).forEach(lookup);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+render();
 })();
 </script>
 </body>
